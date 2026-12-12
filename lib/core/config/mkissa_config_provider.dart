@@ -22,15 +22,15 @@ class MkissaClientConfig {
   const MkissaClientConfig({
     required this.buildId,
     this.lane = 'k7',
-    this.epochMs = 604800000,
+    this.epochMs = 315360000000,
     this.graceMs = 86400000,
-    this.saltMul = 5,
-    this.saltAdd = 39,
-    this.fragMul = 251,
-    this.fragAdd = 21,
-    this.bootPrefix = 'KoCGqjW:',
-    this.joinDelimiter = '|',
-    this.parts = const ['buildId', 'group', 'lane', 'epoch', 'host'],
+    this.saltMul = 0,
+    this.saltAdd = 0,
+    this.fragMul = 0,
+    this.fragAdd = 0,
+    this.bootPrefix = '5QBMvTG:',
+    this.joinDelimiter = '/',
+    this.parts = const ['lane', 'group', 'epoch', 'buildId', 'host'],
     required this.fragments,
     required this.fetchedAt,
   });
@@ -40,7 +40,7 @@ class MkissaClientConfig {
     return MkissaClientConfig(
       buildId: '176',
       lane: 'k7',
-      epochMs: 604800000,
+      epochMs: 315360000000,
       graceMs: 86400000,
       saltMul: 66,
       saltAdd: 142,
@@ -63,22 +63,22 @@ class MkissaClientConfig {
   /// and no local cached config exists.
   factory MkissaClientConfig.fallback() {
     return MkissaClientConfig(
-      buildId: '179',
+      buildId: '194',
       lane: 'k7',
-      epochMs: 604800000,
+      epochMs: 315360000000,
       graceMs: 86400000,
-      saltMul: 5,
-      saltAdd: 39,
-      fragMul: 251,
-      fragAdd: 21,
-      bootPrefix: 'KoCGqjW:',
-      joinDelimiter: '|',
-      parts: const ['buildId', 'group', 'lane', 'epoch', 'host'],
+      saltMul: 0,
+      saltAdd: 0,
+      fragMul: 0,
+      fragAdd: 0,
+      bootPrefix: '5QBMvTG:',
+      joinDelimiter: '/',
+      parts: const ['lane', 'group', 'epoch', 'buildId', 'host'],
       fragments: [
-        base64.decode('o55/m8U/4FY='),
-        base64.decode('9lYtQjBCN5s='),
-        base64.decode('s3mBmnFuzkQ='),
-        base64.decode('H8tdZAar+nQ='),
+        base64.decode('jg8iqZ/lVWs='),
+        base64.decode('8G97QZM+yMU='),
+        base64.decode('9ZJM6IWF8w0='),
+        base64.decode('TeRqYkzpxTk='),
       ],
       fetchedAt: DateTime.fromMillisecondsSinceEpoch(0),
     );
@@ -104,25 +104,25 @@ class MkissaClientConfig {
     final fragsJson = json['fragments'] as List<dynamic>? ?? [];
     final frags = fragsJson.map((e) => base64.decode(e.toString())).toList();
     return MkissaClientConfig(
-      buildId: json['buildId']?.toString() ?? '179',
+      buildId: json['buildId']?.toString() ?? '194',
       lane: json['lane']?.toString() ?? 'k7',
-      epochMs: json['epochMs'] as int? ?? 604800000,
+      epochMs: json['epochMs'] as int? ?? 315360000000,
       graceMs: json['graceMs'] as int? ?? 86400000,
-      saltMul: json['saltMul'] as int? ?? 5,
-      saltAdd: json['saltAdd'] as int? ?? 39,
-      fragMul: json['fragMul'] as int? ?? 251,
-      fragAdd: json['fragAdd'] as int? ?? 21,
-      bootPrefix: json['bootPrefix']?.toString() ?? 'KoCGqjW:',
-      joinDelimiter: json['joinDelimiter']?.toString() ?? '|',
+      saltMul: json['saltMul'] as int? ?? 0,
+      saltAdd: json['saltAdd'] as int? ?? 0,
+      fragMul: json['fragMul'] as int? ?? 0,
+      fragAdd: json['fragAdd'] as int? ?? 0,
+      bootPrefix: json['bootPrefix']?.toString() ?? '5QBMvTG:',
+      joinDelimiter: json['joinDelimiter']?.toString() ?? '/',
       parts: (json['parts'] as List<dynamic>?)?.map((e) => e.toString()).toList() ??
-          const ['buildId', 'group', 'lane', 'epoch', 'host'],
+          const ['lane', 'group', 'epoch', 'buildId', 'host'],
       fragments: frags.isNotEmpty
           ? frags
           : [
-              base64.decode('o55/m8U/4FY='),
-              base64.decode('9lYtQjBCN5s='),
-              base64.decode('s3mBmnFuzkQ='),
-              base64.decode('H8tdZAar+nQ='),
+              base64.decode('jg8iqZ/lVWs='),
+              base64.decode('8G97QZM+yMU='),
+              base64.decode('9ZJM6IWF8w0='),
+              base64.decode('TeRqYkzpxTk='),
             ],
       fetchedAt: DateTime.fromMillisecondsSinceEpoch(
         json['fetchedAt'] as int? ?? 0,
@@ -141,7 +141,7 @@ class MkissaClientConfig {
 /// 4. Dynamic invalidation on `unknown_build_id` or protocol errors with bounded retry.
 /// 5. Validates origins and HTTPS protocol.
 class MkissaConfigProvider {
-  static const String _prefKey = 'mkissa_client_config_v1';
+  static const String _prefKey = 'mkissa_client_config_v4';
   static const Duration cacheTtl = Duration(hours: 6);
   static const Duration networkTimeout = Duration(seconds: 10);
 
@@ -167,7 +167,7 @@ class MkissaConfigProvider {
 
   /// Synchronously gets the current in-memory build ID if available,
   /// otherwise returns the fallback build ID.
-  static String get currentBuildId => _memoryConfig?.buildId ?? '179';
+  static String get currentBuildId => _memoryConfig?.buildId ?? '194';
 
   /// Synchronously gets the current in-memory config if available,
   /// or returns the fallback config.
@@ -312,10 +312,10 @@ class MkissaConfigProvider {
       buildId: discoveredBuildId,
       lane: 'k7',
       fragments: [
-        base64.decode('o55/m8U/4FY='),
-        base64.decode('9lYtQjBCN5s='),
-        base64.decode('s3mBmnFuzkQ='),
-        base64.decode('H8tdZAar+nQ='),
+        base64.decode('jg8iqZ/lVWs='),
+        base64.decode('8G97QZM+yMU='),
+        base64.decode('9ZJM6IWF8w0='),
+        base64.decode('TeRqYkzpxTk='),
       ],
       fetchedAt: DateTime.now(),
     );
