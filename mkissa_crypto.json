@@ -1,0 +1,19 @@
+{
+  "buildId": "194",
+  "lane": "k7",
+  "epochMs": 315360000000,
+  "graceMs": 86400000,
+  "saltMul": 0,
+  "saltAdd": 0,
+  "fragMul": 0,
+  "fragAdd": 0,
+  "bootPrefix": "5QBMvTG:",
+  "joinDelimiter": "/",
+  "parts": ["lane", "group", "epoch", "buildId", "host"],
+  "fragments": [
+    "jg8iqZ/lVWs=",
+    "8G97QZM+yMU=",
+    "9ZJM6IWF8w0=",
+    "TeRqYkzpxTk="
+  ]
+}

@@ -145,6 +145,8 @@ class MkissaConfigProvider {
   static const Duration cacheTtl = Duration(hours: 6);
   static const Duration networkTimeout = Duration(seconds: 10);
 
+  static const String remoteCryptoConfigUrl =
+      'https://raw.githubusercontent.com/TorqueReborn/Akira/master/mkissa_crypto.json';
   static const String primaryVersionUrl = 'https://mkissa.to/_app/version.json';
   static const String secondaryVersionUrl = 'https://cdn.mkissa.net/all/mk/_app/version.json';
 
@@ -272,8 +274,28 @@ class MkissaConfigProvider {
     }
   }
 
-  /// Discovers the active build ID from authoritative endpoints and verifies crypto config.
+  /// Discovers the active crypto config from the remote GitHub JSON first,
+  /// falling back to authoritative version endpoints.
   static Future<MkissaClientConfig> _discoverFromNetwork() async {
+    try {
+      final resp = await _client.get(Uri.parse(remoteCryptoConfigUrl), headers: {
+        'Accept': 'application/json, text/plain, */*',
+      }).timeout(networkTimeout);
+
+      if (resp.statusCode == 200) {
+        final parsed = jsonDecode(resp.body.trim()) as Map<String, dynamic>;
+        parsed['fetchedAt'] = DateTime.now().millisecondsSinceEpoch;
+        final remoteConfig = MkissaClientConfig.fromJson(parsed);
+        developer.log(
+          '[MkissaConfigProvider] Loaded remote crypto config for build ${remoteConfig.buildId}',
+          name: 'MkissaConfig',
+        );
+        return remoteConfig;
+      }
+    } catch (e) {
+      developer.log('[MkissaConfigProvider] Remote crypto config fetch failed: $e', name: 'MkissaConfig');
+    }
+
     String? discoveredBuildId;
 
     // 1. Try authoritative official version endpoints
