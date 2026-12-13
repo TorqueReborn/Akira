@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/config/mkissa_config_provider.dart';
 import '../../../theme/app_colors.dart';
 import '../../auth/services/token_manager.dart';
+import '../../auth/widgets/cloudflare_verification_dialog.dart';
 import '../../home/services/anime_repository.dart';
 import '../../player/services/decryptor.dart';
 
@@ -20,6 +22,7 @@ class _EndpointState {
   _TestStatus status = _TestStatus.idle;
   int? latencyMs;
   String? output;
+  bool expanded = true;
 }
 
 class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
@@ -30,11 +33,21 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
 
   final Map<String, _EndpointState> _states = {};
   bool _runningAll = false;
+  String _filter = 'All';
 
-  late final List<({String id, String title, String subtitle, Future<String> Function() run})>
-      _endpoints = [
+  late final List<
+      ({
+        String id,
+        String tag,
+        Color tagColor,
+        String title,
+        String subtitle,
+        Future<String> Function() run,
+      })> _endpoints = [
     (
       id: 'config',
+      tag: 'CONFIG',
+      tagColor: const Color(0xFF3B82F6),
       title: '1. Config Discovery',
       subtitle: 'MkissaConfigProvider.getConfig(forceRefresh: true)',
       run: () async {
@@ -51,6 +64,8 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
     ),
     (
       id: 'bootstrap',
+      tag: 'CRYPTO',
+      tagColor: const Color(0xFF8B5CF6),
       title: '2. Crypto Bootstrap',
       subtitle: 'Decryptor.getBootstrap(forceRefresh: true)',
       run: () async {
@@ -70,6 +85,8 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
     ),
     (
       id: 'browse',
+      tag: 'GRAPHQL',
+      tagColor: const Color(0xFFEC4899),
       title: '3. Browse Anime',
       subtitle: 'AnimeRepository.fetchAnimeList(limit: 5, page: 1)',
       run: () async {
@@ -79,6 +96,8 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
     ),
     (
       id: 'topRanked',
+      tag: 'GRAPHQL',
+      tagColor: const Color(0xFFEC4899),
       title: '4. Top Ranked',
       subtitle: 'AnimeRepository.fetchTopRankedAnime(size: 5)',
       run: () async {
@@ -88,6 +107,8 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
     ),
     (
       id: 'community',
+      tag: 'GRAPHQL',
+      tagColor: const Color(0xFFEC4899),
       title: '5. Community Picks',
       subtitle: 'AnimeRepository.fetchCommunityPicks(size: 5)',
       run: () async {
@@ -97,6 +118,8 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
     ),
     (
       id: 'detail',
+      tag: 'GRAPHQL',
+      tagColor: const Color(0xFFEC4899),
       title: '6. Anime Detail',
       subtitle: 'AnimeRepository.fetchAnimeDetail(showId)',
       run: () async {
@@ -107,6 +130,8 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
     ),
     (
       id: 'episode',
+      tag: 'STREAM',
+      tagColor: const Color(0xFF10B981),
       title: '7. Episode Streams',
       subtitle: 'AnimeRepository.fetchEpisodeStreams(showId, episode)',
       run: () async {
@@ -116,6 +141,7 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
           showId: showId,
           episodeString: ep,
           translationType: 'sub',
+          authToken: TokenManager.getAccessToken(),
         );
         return 'Streams: ${res.streams.length}\nFirst: ${res.streams.isNotEmpty ? '${res.streams.first.sourceName} (${res.streams.first.url})' : 'none'}';
       },
@@ -130,8 +156,14 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
   }
 
   Future<void> _runOne(
-    ({String id, String title, String subtitle, Future<String> Function() run})
-        ep,
+    ({
+      String id,
+      String tag,
+      Color tagColor,
+      String title,
+      String subtitle,
+      Future<String> Function() run,
+    }) ep,
   ) async {
     final state = _states.putIfAbsent(ep.id, () => _EndpointState());
     setState(() {
@@ -149,6 +181,7 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
         state.status = _TestStatus.success;
         state.latencyMs = sw.elapsedMilliseconds;
         state.output = result;
+        state.expanded = true;
       });
     } catch (e) {
       sw.stop();
@@ -157,6 +190,7 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
         state.status = _TestStatus.error;
         state.latencyMs = sw.elapsedMilliseconds;
         state.output = e.toString();
+        state.expanded = true;
       });
     }
   }
@@ -172,6 +206,13 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final visibleEndpoints = _endpoints.where((ep) {
+      final st = _states[ep.id]?.status ?? _TestStatus.idle;
+      if (_filter == 'Passed') return st == _TestStatus.success;
+      if (_filter == 'Failed') return st == _TestStatus.error;
+      return true;
+    }).toList();
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Stack(
@@ -211,8 +252,16 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: const Color(0xFFEAE4F5),
+                                color: const Color(0xFFE2E8F0),
                               ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color:
+                                      const Color(0xFF0F172A).withAlpha(10),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
                             ),
                             child: const Icon(
                               Icons.arrow_back_ios_new_rounded,
@@ -235,20 +284,20 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
                       ),
                       Container(
                         decoration: BoxDecoration(
-                          gradient: AppColors.primaryGradient,
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: const [
+                          gradient: AppColors.logoGradient,
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: [
                             BoxShadow(
-                              color: AppColors.primaryGlow,
-                              blurRadius: 10,
-                              offset: Offset(0, 4),
+                              color: AppColors.primary.withAlpha(60),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
                             ),
                           ],
                         ),
                         child: Material(
                           color: Colors.transparent,
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
                             onTap: _runningAll ? null : _runAll,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
@@ -289,19 +338,75 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                     children: [
+                      // Filter Pills
+                      Row(
+                        children: ['All', 'Passed', 'Failed'].map((label) {
+                          final selected = _filter == label;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: GestureDetector(
+                              onTap: () => setState(() => _filter = label),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 200),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 7),
+                                decoration: BoxDecoration(
+                                  gradient:
+                                      selected ? AppColors.logoGradient : null,
+                                  color: selected ? null : Colors.white,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: selected
+                                      ? null
+                                      : Border.all(
+                                          color: const Color(0xFFE2E8F0)),
+                                  boxShadow: selected
+                                      ? [
+                                          BoxShadow(
+                                            color:
+                                                AppColors.primary.withAlpha(60),
+                                            blurRadius: 4,
+                                            offset: const Offset(0, 2),
+                                          ),
+                                        ]
+                                      : null,
+                                ),
+                                child: Text(
+                                  label,
+                                  style: TextStyle(
+                                    color: selected
+                                        ? Colors.white
+                                        : AppColors.textSecondary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 14),
+                      // Parameters Card
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: Colors.white,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: const Color(0xFFEAE4F5)),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF0F172A).withAlpha(10),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
                         ),
                         child: Row(
                           children: [
                             Expanded(
-                              flex: 3,
                               child: TextField(
                                 controller: _showIdController,
+                                style: const TextStyle(fontSize: 13),
                                 decoration: const InputDecoration(
                                   labelText: 'Show ID',
                                   isDense: true,
@@ -310,10 +415,11 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
                               ),
                             ),
                             const SizedBox(width: 10),
-                            Expanded(
-                              flex: 1,
+                            SizedBox(
+                              width: 72,
                               child: TextField(
                                 controller: _episodeController,
+                                style: const TextStyle(fontSize: 13),
                                 decoration: const InputDecoration(
                                   labelText: 'Ep',
                                   isDense: true,
@@ -325,7 +431,24 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      ..._endpoints.map((ep) {
+                      if (visibleEndpoints.isEmpty)
+                        Container(
+                          padding: const EdgeInsets.all(24),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: Text(
+                            'No $_filter endpoints yet. Run tests first.',
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ...visibleEndpoints.map((ep) {
                         final st = _states[ep.id] ?? _EndpointState();
                         final Color badgeColor = switch (st.status) {
                           _TestStatus.idle => Colors.grey,
@@ -340,92 +463,205 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
                           _TestStatus.error => 'ERR (${st.latencyMs}ms)',
                         };
 
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: const Color(0xFFEAE4F5)),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          ep.title,
-                                          style: const TextStyle(
+                        return AnimatedSize(
+                          duration: const Duration(milliseconds: 200),
+                          curve: Curves.easeInOut,
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              border:
+                                  Border.all(color: const Color(0xFFE2E8F0)),
+                              boxShadow: [
+                                BoxShadow(
+                                  color:
+                                      const Color(0xFF0F172A).withAlpha(10),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                InkWell(
+                                  onTap: st.output == null
+                                      ? null
+                                      : () => setState(
+                                          () => st.expanded = !st.expanded),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: ep.tagColor
+                                                        .withAlpha(25),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            6),
+                                                  ),
+                                                  child: Text(
+                                                    ep.tag,
+                                                    style: TextStyle(
+                                                      color: ep.tagColor,
+                                                      fontSize: 10,
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: Text(
+                                                    ep.title,
+                                                    style: const TextStyle(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      color:
+                                                          AppColors.textPrimary,
+                                                      fontSize: 15,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              ep.subtitle,
+                                              style: const TextStyle(
+                                                color: AppColors.textSecondary,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: badgeColor.withAlpha(25),
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          badgeText,
+                                          style: TextStyle(
+                                            color: badgeColor,
+                                            fontSize: 11,
                                             fontWeight: FontWeight.bold,
-                                            color: AppColors.textPrimary,
-                                            fontSize: 15,
                                           ),
                                         ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          ep.subtitle,
-                                          style: const TextStyle(
-                                            color: AppColors.textSecondary,
-                                            fontSize: 12,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      IconButton(
+                                        onPressed:
+                                            st.status == _TestStatus.running
+                                                ? null
+                                                : () => _runOne(ep),
+                                        icon: const Icon(
+                                            Icons.play_circle_outline_rounded),
+                                        color: AppColors.primary,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (st.output != null && st.expanded) ...[
+                                  const SizedBox(height: 10),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF7F5FC),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Stack(
+                                      children: [
+                                        Padding(
+                                          padding:
+                                              const EdgeInsets.only(right: 28),
+                                          child: SelectableText(
+                                            st.output!,
+                                            style: TextStyle(
+                                              fontFamily: 'monospace',
+                                              fontSize: 12,
+                                              color:
+                                                  st.status == _TestStatus.error
+                                                      ? Colors.redAccent
+                                                      : AppColors.textPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        Positioned(
+                                          top: 0,
+                                          right: 0,
+                                          child: InkWell(
+                                            onTap: () {
+                                              Clipboard.setData(ClipboardData(
+                                                  text: st.output!));
+                                              ScaffoldMessenger.of(context)
+                                                  .showSnackBar(
+                                                const SnackBar(
+                                                  content: Text(
+                                                      'Copied to clipboard'),
+                                                  duration:
+                                                      Duration(seconds: 1),
+                                                ),
+                                              );
+                                            },
+                                            child: const Icon(
+                                              Icons.copy_rounded,
+                                              size: 16,
+                                              color: AppColors.textSecondary,
+                                            ),
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: badgeColor.withAlpha(25),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      badgeText,
-                                      style: TextStyle(
-                                        color: badgeColor,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
+                                  if (st.status == _TestStatus.error &&
+                                      st.output!.contains('NEED_CAPTCHA')) ...[
+                                    const SizedBox(height: 8),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: OutlinedButton.icon(
+                                        onPressed: () {
+                                          showDialog(
+                                            context: context,
+                                            barrierDismissible: false,
+                                            builder: (ctx) =>
+                                                CloudflareVerificationDialog(
+                                              onTokenExtracted: (token) {
+                                                Navigator.of(ctx).pop();
+                                                _runOne(ep);
+                                              },
+                                              onDismiss: () =>
+                                                  Navigator.of(ctx).pop(),
+                                            ),
+                                          );
+                                        },
+                                        icon: const Icon(
+                                            Icons.verified_user_outlined,
+                                            size: 16),
+                                        label: const Text('Solve CAPTCHA'),
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  IconButton(
-                                    onPressed: st.status == _TestStatus.running
-                                        ? null
-                                        : () => _runOne(ep),
-                                    icon: const Icon(
-                                        Icons.play_circle_outline_rounded),
-                                    color: AppColors.primary,
-                                  ),
+                                  ],
                                 ],
-                              ),
-                              if (st.output != null) ...[
-                                const SizedBox(height: 10),
-                                Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFF7F5FC),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: SelectableText(
-                                    st.output!,
-                                    style: TextStyle(
-                                      fontFamily: 'monospace',
-                                      fontSize: 12,
-                                      color: st.status == _TestStatus.error
-                                          ? Colors.redAccent
-                                          : AppColors.textPrimary,
-                                    ),
-                                  ),
-                                ),
                               ],
-                            ],
+                            ),
                           ),
                         );
                       }),
@@ -439,4 +675,5 @@ class _ApiPlaygroundScreenState extends State<ApiPlaygroundScreen> {
       ),
     );
   }
+
 }
