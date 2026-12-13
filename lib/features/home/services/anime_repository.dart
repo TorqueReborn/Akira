@@ -199,13 +199,22 @@ class AnimeRepository {
 
     final dynamic decoded = jsonDecode(response.body);
     final data = decoded['data'] as Map<String, dynamic>?;
+    final queryPopularObj = data?['queryPopular'] as Map<String, dynamic>?;
+    final recommendations =
+        queryPopularObj?['recommendations'] as List<dynamic>?;
     final top10Obj = data?['top10'] as Map<String, dynamic>?;
-    final edges = top10Obj?['edges'] as List<dynamic>? ?? [];
+    final edges =
+        recommendations ?? (top10Obj?['edges'] as List<dynamic>? ?? []);
 
     final list = <AnimeShow>[];
     for (final item in edges) {
       if (item is Map<String, dynamic>) {
-        list.add(AnimeShow.fromRankedCard(item));
+        final card = item['anyCard'];
+        if (card is Map<String, dynamic>) {
+          list.add(AnimeShow.fromRankedCard(card));
+        } else {
+          list.add(AnimeShow.fromRankedCard(item));
+        }
       }
     }
     _topRankedCache = list;
@@ -316,7 +325,8 @@ class AnimeRepository {
 
     final dynamic decoded = jsonDecode(response.body);
     final data = decoded['data'] as Map<String, dynamic>?;
-    final rail = data?['communityRecommendRailUpdate'] as Map<String, dynamic>?;
+    final rail = (data?['communityRecommendRail'] ??
+        data?['communityRecommendRailUpdate']) as Map<String, dynamic>?;
     final edges = rail?['edges'] as List<dynamic>? ?? [];
 
     final list = <AnimeShow>[];
